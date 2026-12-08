@@ -26,7 +26,7 @@ cd "$SERVER_DIR" || exit
 echo -e "${AMARELO}[3/8] Consultando Fill API v3 do PaperMC...${NC}"
 USER_AGENT="TermuxMinecraftServer/1.0 (https://github.com/Lemekkk/sever-minecraft-mobile)"
 
-LATEST_VERSION=$(curl -fsSL -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper" | jq -r '.versions | to_entries[0].value[0]')
+LATEST_VERSION=$(curl -fsSL -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper" | jq -r '[.versions | to_entries[].value[] | select(test("-(rc|pre|snapshot)"; "i") | not)][0]')
 DOWNLOAD_URL=$(curl -fsSL -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper/versions/${LATEST_VERSION}/builds/latest" | jq -r '.downloads["server:default"].url')
 
 if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" == "null" ]; then
