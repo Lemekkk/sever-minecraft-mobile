@@ -7,29 +7,29 @@ CIANO='\033[0;36m'
 VERMELHO='\033[0;31m'
 NC='\033[0m'
 
-echo -e "${VERDE}=== Instalador de Servidor Minecraft (Auto-RAM + Pré-Geração de Mapa) ===${NC}"
+echo -e "${VERDE}=== Instalador de Servidor Minecraft Bedrock (Termux + Geyser/Floodgate) ===${NC}"
 
 # 1. Atualizar pacotes do Termux
-echo -e "${AMARELO}[1/7] Atualizando pacotes do Termux...${NC}"
+echo -e "${AMARELO}[1/8] Atualizando pacotes do Termux...${NC}"
 pkg update -y && pkg upgrade -y
 
 # 2. Instalar dependências essenciais
-echo -e "${AMARELO}[2/7] Instalando Java 21, curl, jq, iproute2 e termux-api...${NC}"
+echo -e "${AMARELO}[2/8] Instalando Java 21, curl, jq, iproute2 e termux-api...${NC}"
 pkg install -y openjdk-21 curl jq wget termux-api iproute2 netcat-openbsd
 
 # 3. Criar diretórios do servidor e plugins
-SERVER_DIR="$HOME/mc-server"
+SERVER_DIR="$HOME/mc-bedrock-server"
 mkdir -p "$SERVER_DIR/plugins"
 cd "$SERVER_DIR" || exit
 
 # 4. Baixar a versão mais recente do PaperMC via API oficial
-echo -e "${AMARELO}[3/7] Consultando API do PaperMC...${NC}"
+echo -e "${AMARELO}[3/8] Consultando API do PaperMC...${NC}"
 LATEST_VERSION=$(curl -s https://api.papermc.io/v2/projects/paper | jq -r '.versions[-1]')
 LATEST_BUILD=$(curl -s "https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}" | jq -r '.builds[-1]')
 JAR_NAME="paper-${LATEST_VERSION}-${LATEST_BUILD}.jar"
 DOWNLOAD_URL="https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}/builds/${LATEST_BUILD}/downloads/${JAR_NAME}"
 
-echo -e "${VERDE}Baixando Minecraft ${LATEST_VERSION} (Build ${LATEST_BUILD})...${NC}"
+echo -e "${VERDE}Baixando núcleo PaperMC ${LATEST_VERSION} (Build ${LATEST_BUILD})...${NC}"
 curl -o server.jar -L "$DOWNLOAD_URL"
 
 if [ ! -f "server.jar" ]; then
@@ -37,8 +37,25 @@ if [ ! -f "server.jar" ]; then
     exit 1
 fi
 
-# 5. Baixar plugin Chunky para pré-geração do mapa
-echo -e "${AMARELO}[4/7] Baixando plugin Chunky para pré-gerar o mapa...${NC}"
+# 5. Baixar GeyserMC, Floodgate e Chunky
+echo -e "${AMARELO}[4/8] Baixando GeyserMC, Floodgate e Chunky...${NC}"
+
+curl -o plugins/Geyser-Spigot.jar -L "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot"
+if [ -f "plugins/Geyser-Spigot.jar" ]; then
+    echo -e "${VERDE}Geyser-Spigot instalado com sucesso!${NC}"
+else
+    echo -e "${VERMELHO}Erro ao baixar Geyser-Spigot. Verifique sua internet.${NC}"
+    exit 1
+fi
+
+curl -o plugins/floodgate-spigot.jar -L "https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot"
+if [ -f "plugins/floodgate-spigot.jar" ]; then
+    echo -e "${VERDE}Floodgate instalado com sucesso!${NC}"
+else
+    echo -e "${VERMELHO}Erro ao baixar Floodgate. Verifique sua internet.${NC}"
+    exit 1
+fi
+
 CHUNKY_URL=$(curl -s "https://api.modrinth.com/v2/project/chunky/version?loaders=%5B%22paper%22%5D" | jq -r '.[0].files[0].url')
 if [ -n "$CHUNKY_URL" ] && [ "$CHUNKY_URL" != "null" ]; then
     curl -o plugins/Chunky.jar -L "$CHUNKY_URL"
@@ -47,21 +64,22 @@ else
     echo -e "${VERMELHO}Aviso: Não foi possível baixar o Chunky automaticamente.${NC}"
 fi
 
-# 6. Aceitar EULA e gerar server.properties otimizado
-echo -e "${AMARELO}[5/7] Aceitando EULA e configurando server.properties...${NC}"
+# 6. Aceitar EULA e gerar server.properties otimizado para Bedrock
+echo -e "${AMARELO}[5/8] Aceitando EULA e configurando server.properties...${NC}"
 echo "eula=true" > eula.txt
 
 cat << EOF > server.properties
 server-port=25565
 online-mode=true
-motd=Servidor Minecraft hospedado no Android via Termux
+enforce-secure-profile=false
+motd=Servidor Minecraft Bedrock hospedado no Android via Termux
 max-players=10
 view-distance=8
 simulation-distance=6
 EOF
 
 # 7. Detecção automática da RAM do celular e cálculo anti-crash
-echo -e "${AMARELO}[6/7] Analisando memória RAM do dispositivo...${NC}"
+echo -e "${AMARELO}[6/8] Analisando memória RAM do dispositivo...${NC}"
 TOTAL_RAM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
 
 if [ "$TOTAL_RAM_MB" -ge 10000 ]; then
@@ -108,9 +126,9 @@ LOCAL_IP=\$(ip -4 addr show wlan0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){
 PUBLIC_IP=\$(curl -s --max-time 5 https://api.ipify.org)
 
 echo "===================================================="
-echo "Iniciando Minecraft ${LATEST_VERSION} com ${USER_RAM_MB}MB de RAM"
-echo "IP Local (Roteador): \${LOCAL_IP:-Não detectado}"
-echo "IP Público (Amigos): \${PUBLIC_IP:-Sem conexão}:25565"
+echo "Iniciando Minecraft Bedrock (${LATEST_VERSION}) com ${USER_RAM_MB}MB de RAM"
+echo "IP Local (LAN / Mesma Rede): \${LOCAL_IP:-Não detectado} | Porta: 19132"
+echo "IP Público (Externo):        \${PUBLIC_IP:-Sem conexão} | Porta: 19132"
 echo "===================================================="
 
 java -Xms${USER_RAM_MB}M -Xmx${USER_RAM_MB}M -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1HeapWastePercent=5 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:G1MixedGCLiveThresholdPercent=90 -XX:G1RSetUpdatingPauseTimePercent=5 -XX:SurvivorRatio=32 -XX:+PerfDisableSharedMem -XX:MaxTenuringThreshold=1 -jar server.jar --nogui
@@ -120,8 +138,8 @@ EOF
 
 chmod +x start.sh
 
-# 8. Pré-geração automática de ~750 chunks (raio de 14 chunks = 784 chunks)
-echo -e "${AMARELO}[7/7] Pré-gerando ~750 chunks do mapa (aguarde alguns minutos)...${NC}"
+# 8. Primeira inicialização (gera configs do Geyser/Floodgate + pré-gera ~750 chunks)
+echo -e "${AMARELO}[7/8] Gerando arquivos de configuração e pré-gerando ~750 chunks...${NC}"
 termux-wake-lock
 
 PIPE=$(mktemp -u)
@@ -131,8 +149,7 @@ java -Xms${USER_RAM_MB}M -Xmx${USER_RAM_MB}M -XX:+UseG1GC -jar server.jar --nogu
 SERVER_PID=$!
 exec 3>"$PIPE"
 
-# Aguarda o servidor terminar de carregar o mundo inicial
-echo -e "${CIANO}Iniciando mundo base...${NC}"
+echo -e "${CIANO}Iniciando mundo base e plugins Bedrock...${NC}"
 while ! grep -q "Done (" pregen.log 2>/dev/null; do
     sleep 2
     if ! kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -151,7 +168,6 @@ if kill -0 "$SERVER_PID" 2>/dev/null; then
     sleep 1
     echo "chunky start" >&3
 
-    # Aguarda a conclusão da pré-geração
     while ! grep -q "Task finished" pregen.log 2>/dev/null; do
         PROGRESS=$(grep -oP 'Processed: \d+ chunks \(\d+\.\d+%\)' pregen.log | tail -n 1)
         if [ -n "$PROGRESS" ]; then
@@ -173,14 +189,28 @@ exec 3>&-
 rm -f "$PIPE"
 termux-wake-unlock
 
-# 9. Resumo final de rede
+# 9. Configurar GeyserMC para autenticação nativa Floodgate (Xbox Live)
+echo -e "${AMARELO}[8/8] Configurando autenticação Floodgate (Xbox Live) no GeyserMC...${NC}"
+GEYSER_CONFIG="$SERVER_DIR/plugins/Geyser-Spigot/config.yml"
+if [ -f "$GEYSER_CONFIG" ]; then
+    sed -i 's/auth-type: online/auth-type: floodgate/g' "$GEYSER_CONFIG"
+    sed -i 's/motd1: "Geyser"/motd1: "Servidor Bedrock Mobile"/g' "$GEYSER_CONFIG"
+    sed -i 's/motd2: "Another Geyser server."/motd2: "Hospedado via Termux"/g' "$GEYSER_CONFIG"
+    echo -e "${VERDE}Autenticação Bedrock (Floodgate) ativada com sucesso!${NC}"
+else
+    echo -e "${VERMELHO}Aviso: config.yml do Geyser não encontrado. Verifique após iniciar o servidor.${NC}"
+fi
+
+# 10. Resumo final de rede
 LOCAL_IP=$(ip -4 addr show wlan0 2>/dev/null | grep -oP '(?<=inet\s)\d+(\.\d+){3}')
 PUBLIC_IP=$(curl -s --max-time 5 https://api.ipify.org)
 
 echo -e "${VERDE}====================================================${NC}"
-echo -e "${VERDE}Tudo pronto! Mapa pré-gerado (~750 chunks) e ${USER_RAM_MB}MB configurados.${NC}"
+echo -e "${VERDE}Tudo pronto! Servidor Bedrock configurado com ${USER_RAM_MB}MB.${NC}"
 echo -e "1. Fixe no roteador o IP local: ${CIANO}${LOCAL_IP:-192.168.x.x}${NC}"
-echo -e "2. Libere a porta ${CIANO}25565 (TCP/UDP)${NC} para esse IP."
-echo -e "3. Passe aos jogadores: ${CIANO}${PUBLIC_IP}:25565${NC}"
-echo -e "4. Inicie o servidor para jogar com: ${AMARELO}cd ~/mc-server && ./start.sh${NC}"
+echo -e "2. Libere a porta ${CIANO}19132 (Protocolo UDP)${NC} para esse IP."
+echo -e "3. Passe aos jogadores Bedrock:"
+echo -e "   - Endereço do Servidor: ${CIANO}${PUBLIC_IP}${NC}"
+echo -e "   - Porta: ${CIANO}19132${NC}"
+echo -e "4. Inicie o servidor para jogar com: ${AMARELO}cd ~/mc-bedrock-server && ./start.sh${NC}"
 echo -e "${VERDE}====================================================${NC}"
