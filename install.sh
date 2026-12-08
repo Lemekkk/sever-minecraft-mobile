@@ -22,18 +22,24 @@ SERVER_DIR="$HOME/mc-bedrock"
 mkdir -p "$SERVER_DIR/plugins"
 cd "$SERVER_DIR" || exit
 
-# 4. Baixar a versão mais recente do PaperMC (Núcleo ARM64 de alta performance)
-echo -e "${AMARELO}[3/8] Consultando API oficial do PaperMC...${NC}"
-LATEST_VERSION=$(curl -s https://api.papermc.io/v2/projects/paper | jq -r '.versions[-1]')
-LATEST_BUILD=$(curl -s "https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}" | jq -r '.builds[-1]')
-JAR_NAME="paper-${LATEST_VERSION}-${LATEST_BUILD}.jar"
-DOWNLOAD_URL="https://api.papermc.io/v2/projects/paper/versions/${LATEST_VERSION}/builds/${LATEST_BUILD}/downloads/${JAR_NAME}"
+# 4. Baixar a versão mais recente do PaperMC (Fill API v3)
+echo -e "${AMARELO}[3/8] Consultando Fill API v3 do PaperMC...${NC}"
+USER_AGENT="TermuxMinecraftServer/1.0 (https://github.com/Lemekkk/sever-minecraft-mobile)"
 
-echo -e "${VERDE}Baixando núcleo base ${LATEST_VERSION} (Build ${LATEST_BUILD})...${NC}"
-curl -o server.jar -L "$DOWNLOAD_URL"
+LATEST_VERSION=$(curl -fsSL -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper" | jq -r '.versions | to_entries[0].value[0]')
+DOWNLOAD_URL=$(curl -fsSL -A "$USER_AGENT" "https://fill.papermc.io/v3/projects/paper/versions/${LATEST_VERSION}/builds/latest" | jq -r '.downloads["server:default"].url')
 
-if [ ! -f "server.jar" ]; then
-    echo -e "${VERMELHO}Falha ao baixar o server.jar. Verifique sua conexão.${NC}"
+if [ -z "$DOWNLOAD_URL" ] || [ "$DOWNLOAD_URL" == "null" ]; then
+    echo -e "${VERMELHO}Erro: Não foi possível obter o link de download do PaperMC.${NC}"
+    exit 1
+fi
+
+echo -e "${VERDE}Baixando núcleo base PaperMC ${LATEST_VERSION}...${NC}"
+curl -fL -A "$USER_AGENT" -o server.jar "$DOWNLOAD_URL"
+
+if [ ! -f "server.jar" ] || [ "$(wc -c < server.jar)" -lt 1048576 ]; then
+    echo -e "${VERMELHO}Falha ao baixar o server.jar (arquivo inválido ou corrompido).${NC}"
+    rm -f server.jar
     exit 1
 fi
 
