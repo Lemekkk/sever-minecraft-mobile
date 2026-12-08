@@ -14,8 +14,8 @@ echo -e "${AMARELO}[1/8] Atualizando pacotes do Termux...${NC}"
 pkg update -y && pkg upgrade -y
 
 # 2. Instalar dependências essenciais
-echo -e "${AMARELO}[2/8] Instalando Java 21, curl, jq, iproute2 e termux-api...${NC}"
-pkg install -y openjdk-21 curl jq wget termux-api iproute2 netcat-openbsd
+echo -e "${AMARELO}[2/8] Instalando Java 25, curl, jq, iproute2 e termux-api...${NC}"
+pkg install -y openjdk-25 curl jq wget termux-api iproute2 netcat-openbsd
 
 # 3. Criar diretórios do servidor e plugins
 SERVER_DIR="$HOME/mc-bedrock"
