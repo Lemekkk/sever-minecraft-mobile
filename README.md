@@ -2,7 +2,7 @@
 
 Script automatizado em Bash para criar, configurar e rodar um servidor de **Minecraft Bedrock Edition** (Android, iOS, Windows 10/11 e Consoles) diretamente no celular via **Termux**.
 
-Utiliza núcleo **PaperMC ARM64** combinado com **GeyserMC + Floodgate + ViaVersion**, garantindo suporte nativo à porta **19132 (UDP)**, autenticação via Xbox Live, pré-geração de mapa com **Chunky** e detecção automática de RAM (proteção anti-crash).
+Utiliza núcleo estável **PaperMC ARM64** (rodando em **Java 25**) combinado com **GeyserMC + Floodgate + ViaVersion**, garantindo suporte nativo à porta **19132 (UDP)**, autenticação via Xbox Live (sem precisar de conta Java), pré-geração de mapa com **Chunky** e detecção automática de RAM (proteção anti-crash).
 
 ## 📋 Pré-requisitos
 
@@ -33,7 +33,7 @@ chmod +x install.sh
 ./install.sh
 ```
 
-> Durante a instalação, o script detecta a RAM do seu celular e sugere o valor seguro automaticamente (basta pressionar **ENTER** para confirmar).
+> Durante a instalação, o script instala o **Java 25**, baixa a versão estável mais recente do PaperMC, configura o GeyserMC + Floodgate, pré-gera o mapa e sugere a RAM segura automaticamente (basta pressionar **ENTER** para confirmar).
 
 ## ▶️ Todos os Comandos para Rodar e Gerenciar o Servidor
 
@@ -119,25 +119,61 @@ O `install.sh` lê a memória física do aparelho e bloqueia valores acima do te
 
 ## 🌐 Configuração do Roteador (Port Forwarding UDP 19132)
 
-Diferente da edição Java (que usa TCP 25565), o **Minecraft Bedrock** utiliza exclusivamente o protocolo **UDP** na porta **19132**:
+Diferente da edição Java (que usa TCP 25565), o **Minecraft Bedrock** utiliza exclusivamente o protocolo **UDP** na porta **19132**.
 
-1. **Fixar o IP Local do Celular (Reserva de DHCP):**
-   * Ao rodar `./start.sh`, anote o **IP Local** exibido (ex: `192.168.1.50`).
-   * No painel do seu roteador (`192.168.0.1` ou `192.168.1.1`), acesse **Rede Local (LAN) > Reserva de DHCP** e vincule o endereço MAC do celular a esse IP.
+### 1. Fixar o IP Local e Desativar MAC Aleatório (Android 12/13/14/15)
 
-2. **Abrir a Porta 19132 (UDP):**
-   * Acesse **Redirecionamento de Portas / Port Forwarding / Servidor Virtual**.
-   * Crie a regra:
-     * **Porta Externa:** `19132`
-     * **Porta Interna:** `19132`
-     * **Protocolo:** `UDP` (ou `TCP/UDP`)
-     * **IP Destino:** o IP local fixado do celular.
+O Android 15 bloqueia aplicativos de lerem o IP via terminal e altera o endereço MAC por padrão, o que pode fazer o celular trocar de IP local e quebrar o redirecionamento:
 
-3. **Como os jogadores entram no Minecraft Bedrock:**
-   * **Celular (Android/iOS) e Windows 10/11:** Abra o Minecraft > **Jogar** > aba **Servidores** > **Adicionar Servidor**, insira o **IP Público** exibido no Termux e mantenha a porta **19132**.
-   * **Mesma rede Wi-Fi:** O servidor aparece automaticamente na aba **Amigos** como partida LAN.
-   * **Consoles (PS4/PS5, Xbox, Switch):** Utilize aplicativos de redirecionamento de LAN (como *BedrockTogether* no celular) apontando para o **IP Público** e porta **19132**.
+1. Abra **Configurações > Conexões (ou Rede e Internet) > Wi-Fi** e toque na **engrenagem** da sua rede.
+2. Toque em **Ver mais** e mude **Tipo de endereço MAC** de *MAC aleatório* para **MAC do telefone**.
+3. Mude **Definições de IP** de *DHCP* para **Estático** e preencha:
+   * **Endereço IP:** escolha um IP livre na faixa do roteador (ex: `192.168.15.50` para Vivo ou `192.168.1.50` para outros).
+   * **Gateway:** o IP do seu roteador (ex: `192.168.15.1` na Vivo, `192.168.0.1` ou `192.168.1.1`).
+   * **Comprimento do prefixo de rede:** `24`
+   * **DNS 1:** `1.1.1.1` | **DNS 2:** `8.8.8.8`
 
-4. **Evitar suspensão no Android 12+:**
-   * Em **Configurações > Bateria > Termux**, marque **Sem restrições**.
-   * Na tela de aplicativos recentes, toque no ícone do Termux e ative o **cadeado (Bloquear app)**.
+### 2. Abrir a Porta 19132 (UDP) no Roteador
+
+1. Acesse o painel do roteador pelo navegador (ex: `192.168.15.1/padrao` para **Vivo Box / Vivo Fibra**, ou `192.168.0.1` / `192.168.1.1`) e entre com usuário `admin` e a senha da etiqueta do aparelho.
+2. Vá em **Configurações > Redirecionamento de Portas** (ou **NAT / Port Forwarding / Servidor Virtual**).
+3. Crie a regra:
+   * **Nome da Regra:** `mine`
+   * **Protocolo:** **`UDP`** (ou `TCP/UDP` — nunca deixe apenas TCP)
+   * **Porta Externa:** `19132`
+   * **Porta Interna:** `19132`
+   * **IP Externo:** **deixe em branco** (preencher bloqueia a entrada de amigos)
+   * **IP Interno / Destino:** o IP estático fixado no celular (ex: `192.168.15.50`).
+
+### 3. Como Conectar (Você vs. Seus Amigos) e Evitar Erro "Terracotta"
+
+* **No seu celular (mesmo Wi-Fi do servidor):**
+  * **NÃO use o IP Público** no seu celular, pois roteadores residenciais (como o Vivo Box) bloqueiam *NAT Loopback* (tráfego que sai e volta para o mesmo IP público), causando o erro **Terracotta**.
+  * Conecte usando o **IP Local estático** do celular (`192.168.x.x`, porta `19132`) ou entre pela aba **Amigos** (partida LAN).
+* **Para seus amigos (de fora da sua rede):**
+  * Passe o **IP Público** exibido ao rodar `./start.sh` e a porta **`19132`**.
+  * *Atenção ao IP Dinâmico:* Operadoras residenciais (como a Vivo) trocam o IP público sempre que o roteador reinicia. Se seus amigos voltarem a receber erro **Terracotta**, verifique o novo IP Público exibido no `./start.sh`.
+* **Consoles (PS4/PS5, Xbox, Switch):**
+  * Utilize aplicativos de redirecionamento de LAN (como *BedrockTogether* no celular) apontando para o **IP Público** e porta `19132`.
+
+### 4. Endereço Fixo Gratuito (Opcional - DuckDNS)
+
+Para não precisar enviar um IP novo aos seus amigos toda vez que o roteador reiniciar:
+
+1. Crie uma conta gratuita em **duckdns.org**, registre um subdomínio (ex: `meumine.duckdns.org`) e copie seu **Token**.
+2. Edite o arquivo `~/mc-bedrock/start.sh` (`nano ~/mc-bedrock/start.sh`), remova o `#` da linha do `duckdns.org` e coloque seu subdomínio e token.
+3. Passe `meumine.duckdns.org` (porta `19132`) para seus amigos.
+
+### 5. Evitar Suspensão de Rede no Android 12+
+
+* Em **Configurações > Bateria > Termux**, marque **Sem restrições** (evita que o Android corte pacotes UDP quando a tela apaga).
+* Na tela de aplicativos recentes, toque no ícone do Termux e ative o **cadeado (Bloquear app)**.
+
+## 🔧 Solução de Problemas Comuns
+
+* **Erro "Terracotta" ao tentar entrar:**
+  1. Confirme se `plugins/Geyser-Spigot/config.yml` está com `auth-type: floodgate` (o `install.sh` já configura isso automaticamente).
+  2. Verifique se você não está tentando entrar pelo **IP Público** estando conectado no mesmo Wi-Fi do servidor (use o IP local `192.168.x.x`).
+  3. Confira no painel do roteador (**Status > WAN**) se o **Endereço IPv4 WAN** é igual ao **IP Público** mostrado no Termux. Se o IP WAN começar com `100.64.x.x` a `100.127.x.x`, sua operadora utiliza **CGNAT** (bloqueio de portas na rede externa).
+* **Avisos sobre `oshi`, `libudev`, `spark` ou `NetherNet` no log:**
+  * São normais no Android/Termux porque o sistema bloqueia leitura direta de hardware Linux. O servidor Bedrock funciona normalmente via protocolo RakNet (UDP 19132) sem essas bibliotecas.
